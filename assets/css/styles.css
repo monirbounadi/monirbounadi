@@ -921,6 +921,11 @@ html.theme-shift .abstract-panel p,
 html.theme-shift .presentation-list,
 html.theme-shift .meta-lines dt,
 html.theme-shift .meta-lines dd,
+html.theme-shift .teaching-group .teaching-level,
+html.theme-shift .teaching-group .teaching-where,
+html.theme-shift .teaching-year,
+html.theme-shift .teaching-course,
+html.theme-shift .teaching-note,
 html.theme-shift .site-footer {
   transition-delay: 80ms;
 }
