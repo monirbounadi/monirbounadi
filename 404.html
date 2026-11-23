@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found | Monir Bounadi</title>
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      var theme = 'light';
+      try {
+        var stored = localStorage.getItem('monir-theme-preference');
+        if (stored === 'dark' || stored === 'light') theme = stored;
+        else if (window.matchMedia('(prefers-color-scheme: dark)').matches) theme = 'dark';
+      } catch (error) {}
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="stylesheet" href="/assets/css/styles.css?v=49">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <style>
+    .notfound { min-height: 100vh; display: grid; place-items: center; padding: 32px 16px; }
+    .notfound .sidebar { position: static; align-self: center; }
+    .notfound-message { width: var(--sidebar-width); margin: 0 0 22px; text-align: center; font-size: 18px; line-height: 1.5; }
+    .notfound-home { width: var(--sidebar-width); margin: 0; text-align: center; font-size: 15px; }
+  </style>
+</head>
+<body>
+  <main class="notfound">
+    <div class="sidebar">
+      <h1>Monir Bounadi</h1>
+      <p class="affiliation">PhD Candidate in Economics<br>IIES, Stockholm University</p>
+      <p class="notfound-message">This page has moved or does not exist.</p>
+      <p class="cv-link"><a class="button jmp-link" href="/Bounadi_JMP.pdf">Read JMP</a><a class="button download-link" href="/Bounadi_CV.pdf">View CV</a></p>
+      <p class="notfound-home"><a href="/"><strong>Go to the homepage</strong></a></p>
+    </div>
+  </main>
+</body>
+</html>
