@@ -2,6 +2,17 @@ document.querySelectorAll('.abstract-toggle').forEach((button) => {
   button.addEventListener('click', () => {
     const panel = document.getElementById(button.getAttribute('aria-controls'));
     const expanded = button.getAttribute('aria-expanded') === 'true';
+
+    // One panel per paper: opening one closes the others, so the new panel
+    // appears right under the buttons instead of below a long abstract.
+    if (!expanded) {
+      button.closest('.links').querySelectorAll('.abstract-toggle[aria-expanded="true"]').forEach((other) => {
+        other.setAttribute('aria-expanded', 'false');
+        other.classList.remove('active');
+        document.getElementById(other.getAttribute('aria-controls')).hidden = true;
+      });
+    }
+
     button.setAttribute('aria-expanded', String(!expanded));
     button.classList.toggle('active', !expanded);
     button.dataset.touched = '';
