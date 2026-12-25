@@ -24,18 +24,19 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="preload" href="../assets/fonts/eb-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="vendor/leaflet.css">
-  <link rel="stylesheet" href="app.css?v=2">
+  <link rel="stylesheet" href="app.css?v=10">
 </head>
 <body>
-  <a class="skip" href="#results">Skip to results</a>
+  <a class="skip" href="#q">Skip to the search box</a>
   <header class="top">
     <a class="home" href="../">Monir Bounadi</a>
+    <a class="about" href="#about">About the data</a>
     <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.2A8.5 8.5 0 0 1 8.8 3.8 8.5 8.5 0 1 0 20.2 15.2Z"/></svg></button>
   </header>
 
   <main class="start">
     <section class="intro">
-      <h1>The Swedish Women’s Suffrage Petition, 1913–14</h1>
+      <h1><a href="./">The Swedish Women’s Suffrage Petition, 1913–14</a></h1>
       <p>In 1913 and 1914, about 350,000 women signed a petition to the Swedish parliament for the right to vote. Look them up by name, address, place or occupation, and open the list that they signed.</p>
     </section>
 
@@ -54,7 +55,7 @@
           <label>Title or occupation<input name="occ" type="text" spellcheck="false" placeholder="lärarinna or teacher"></label>
           <label>Address<input name="addr" type="text" spellcheck="false"></label>
           <label>Place or parish<input name="place" type="text" spellcheck="false"></label>
-          <label>County<select name="county"><option value="">All counties</option></select></label>
+          <label>County of the list<select name="county"><option value="">All counties</option></select></label>
           <label>Marital status<select name="marst"><option value="">All</option><option value="1">Single</option><option value="2">Married</option><option value="4">Widowed</option><option value="3">Separated or divorced</option><option value="9">Not stated</option></select></label>
           <label>Name read by<select name="read"><option value="">Anyone</option><option value="people">Volunteers only</option><option value="ai">AI, in whole or in part</option></select></label>
           <label class="check"><input name="exact" type="checkbox" value="1"> Exact spelling only</label>
@@ -66,21 +67,25 @@
     <div id="chips" class="chips" hidden></div>
 
     <div class="status">
-      <p id="count" aria-live="polite">Loading the petition…</p>
+      <div class="found"><p id="count" aria-live="polite">Loading the petition…</p><button class="plain" id="exactly" type="button" hidden>Exact spelling only</button><button class="plain" id="again" type="button">Start over</button></div>
       <div class="tools">
         <label>Sort <select id="sort"><option value="best">Best match</option><option value="last">Last name</option><option value="first">First name</option><option value="place">Place</option><option value="list">Order on the lists</option></select></label>
         <button class="plain" id="csv" type="button">Download CSV</button>
         <div class="tabs" role="group" aria-label="View"><button type="button" data-view="list" aria-pressed="true">List</button><button type="button" data-view="map" aria-pressed="false">Map</button></div>
       </div>
     </div>
+    <p id="note" class="note" hidden></p>
     <progress id="load" max="100" value="0" aria-label="Loading"></progress>
 
     <div class="panes" data-view="list">
       <section id="results" aria-label="Results" tabindex="-1">
+        <div class="row heads" id="heads" aria-hidden="true"><span>Name and title</span><span>Occupation and address</span><span class="pl">List she signed</span></div>
         <ol id="rows"></ol>
         <button id="next" class="wide" type="button" hidden>Show more</button>
       </section>
       <section class="mapwrap" aria-label="Map">
+        <p class="vh">The circles on the map can only be selected with a mouse or a finger. With a keyboard, search for a place to list the women there.</p>
+        <button class="wide" id="back" type="button">Back to the list</button>
         <div id="map"></div>
         <label class="inmap"><input id="inmap" type="checkbox"> List only the women in this part of the map</label>
       </section>
@@ -88,14 +93,16 @@
   </main>
 
   <footer>
-    <h2>About the data</h2>
-    <p>Volunteers read the lists on <a href="https://fromthepage.com/riksarkivet/i-demokratins-namn">FromThePage</a>, in a project started in 2022 by Monir Bounadi and Mattias Folkestad together with Karl-Magnus Johansson at the National Archives of Sweden. AI has read only the names and other fields that they left empty or marked as uncertain. Such readings are marked here, and some of them are wrong. Open the picture if a name matters to you.</p>
-    <p>The points were placed automatically from the address that each woman wrote. About 94 percent of the farms and villages are in the right parish. In towns, about half of the points on a street stand at a house number. The rest stand in the middle of the street. Many streets have been renumbered since 1914, so a point is seldom certain to be the exact house. About a hundred women signed from abroad.</p>
-    <p>The search ignores accents and treats old and new spellings alike, so that <i>Kristina</i> also finds <i>Christina</i>. Put quotation marks around words that should stand together.</p>
-    <p><a href="https://github.com/monirbounadi/petitioners">Download the full dataset, version 1.0.2</a> (CC0, coordinates ODbL). Coordinates contain information from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, © OpenStreetMap contributors, and from <a href="https://github.com/monirbounadi/petitioners/blob/main/LICENSE-geocoding.md">other open sources</a>. Please cite Bounadi and Folkestad (2026), <i>Swedish Women’s Suffrage Petitioners, 1913–14</i>. If you find an error, <a href="https://github.com/monirbounadi/petitioners/issues">report it on GitHub</a>.</p>
+    <h2 id="about">About the data</h2>
+    <p>The petition consists of 18,735 lists with 350,200 lines, and 349,973 of the lines have a name. When the association that ran the petition counted the names in 1914, it reached 351,454, so 0.4 percent are missing here. The women who signed were about 18 percent of all women over 18 in Sweden.</p>
+    <p>Volunteers read the lists on <a href="https://fromthepage.com/riksarkivet/i-demokratins-namn">FromThePage</a>, in a project started in 2022 by Monir Bounadi and Mattias Folkestad together with Karl-Magnus Johansson at the National Archives of Sweden. AI has read only the names and other fields that they left empty or marked as uncertain. That applies to the names of 521 women. They are marked “read by AI”, and you can list them under “Search by field”. Some of these readings are wrong, so open the picture if a name matters to you. The <a href="https://github.com/monirbounadi/petitioners/blob/main/documentation/ai_readings.md">tests of the AI</a> are on GitHub.</p>
+    <p>The points were placed automatically from the address that each woman wrote. About 94 percent of the farms and villages are in the right parish, as far as we can tell from <a href="https://github.com/monirbounadi/petitioners/blob/main/documentation/geocoding.md">our tests</a>. In towns, about half of the points on a street stand at a house number. The rest stand in the middle of the street. Many streets have been renumbered since 1914, so a point is seldom certain to be the exact house. About a hundred women signed from abroad. Search for <i>abroad</i> to see them.</p>
+    <p>The search ignores accents and treats old and new spellings alike, so that <i>Kristina</i> also finds <i>Christina</i>. Put quotation marks around words that should stand together. <i>Uppsala</i> finds the women who gave that town as their address or signed one of its lists, and <i>Uppsala county</i> finds all lists from the county.</p>
+    <p>Most women wrote a title and not an occupation. <i>Fru</i> and <i>hustru</i> mean a married woman, <i>fröken</i> an unmarried one and <i>änka</i> a widow, and you can search for <i>married</i>, <i>single</i> and <i>widow</i>. Where neither the title nor the occupation says, the marital status is given as “not stated”, so the number of single women in a search is a lower bound. English words for occupations are looked up in HISCO, the international classification of historical occupations. <i>Teacher</i> therefore finds everyone whose HISCO title contains that word, from <i>lärarinna</i> to <i>småskollärarinna</i>. The names of the old provinces also work, so that <i>Småland</i> searches the three counties that cover it.</p>
+    <p><a href="https://github.com/monirbounadi/petitioners">Download the full dataset, version <span class="version">1.0.3</span></a> (CC0, coordinates ODbL). Coordinates contain information from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, © OpenStreetMap contributors, and from <a href="https://github.com/monirbounadi/petitioners/blob/main/LICENSE-geocoding.md">other open sources</a>. All variables are explained in the <a href="https://github.com/monirbounadi/petitioners#readme">README</a> and the <a href="https://github.com/monirbounadi/petitioners/blob/main/ipums_style/codebook.md">codebook</a>. You can also download what you have found with “Download CSV” above the results. Please cite Bounadi, Monir, and Mattias Folkestad (2026), <i>Swedish Women’s Suffrage Petitioners, 1913–14</i>, version <span class="version">1.0.3</span>, https://github.com/monirbounadi/petitioners. If you find an error, <a href="https://github.com/monirbounadi/petitioners/issues">report it on GitHub</a>.</p>
   </footer>
   <noscript><p class="noscript">The search needs JavaScript. The data can be downloaded from <a href="https://github.com/monirbounadi/petitioners">GitHub</a>.</p></noscript>
   <script src="vendor/leaflet.js" defer></script>
-  <script src="app.js?v=2" defer></script>
+  <script src="app.js?v=10" defer></script>
 </body>
 </html>
