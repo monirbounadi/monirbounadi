@@ -45,8 +45,15 @@ function hits(dic, t, exact) {
 }
 
 /* ---------- search ---------- */
+/* the page opens with the map alone; the list comes with a search, a circle on the map or a list */
+const asked = () => FIELDS.concat('q').some(f => state[f]) || !!only || listOnly >= 0;
+function opening(on) {
+  const m = $('main'); if (m.classList.contains('start') === on) return; m.classList.toggle('start', on);
+  if (!on) view(asked() ? 'list' : 'map'); if (map) { quiet = true; map.invalidateSize({ animate: false }); quiet = false; }
+}
 let state = {}, found = new Uint32Array(0), score = null, shown = 0, only = null, listOnly = -1, openRow = -1;
 function run() {
+  opening(!asked() && !$('#inmap').checked);
   const ex = !!state.exact, q = tokens(state.q || ''), F = { first: ['first'], last: ['last'], occ: ['title', 'occ', 'hisco'], addr: ['addr'], place: ['place', 'parish', 'country'] }, tests = [];
   const cols = { first: C.first_name, last: C.last_name, title: C.title, occ: C.occupation, hisco: C.hisco, addr: C.address };
   const add = (t, dics) => { const row = [], li = [], pt = []; for (const d of dics) { const h = hits(d, t, ex); if (d === 'place') li.push([C.l_place, h]); else if (d === 'county') li.push([C.l_county, h]); else if (d === 'parish') pt.push([C.p_parish, h]); else if (d === 'country') pt.push([C.p_country, h]); else row.push([cols[d], h, d === 'first' || d === 'last' ? 2 : 0]); }
@@ -99,8 +106,8 @@ function item(i, W) {
 const words = () => Object.fromEntries(['q', 'first', 'last', 'occ', 'addr', 'place'].map(f => [f, tokens(state[f] || '')]));
 function more() { const W = words(), fr = document.createDocumentFragment(), end = Math.min(found.length, shown + PAGE); for (; shown < end; shown++) fr.append(item(found[shown], W)); $('#rows').append(fr); $('#next').hidden = shown >= found.length; $('#next').textContent = `Show more (${N(found.length - shown)} left)`; }
 function render() {
-  $('#rows').textContent = ''; shown = 0; openRow = -1; more(); const any = FIELDS.concat('q').some(f => state[f]) || only || listOnly >= 0, box = $('#chips'); box.textContent = '';
-  $('#count').textContent = found.length ? (any || $('#inmap').checked ? women(found.length) : `All ${N(found.length)} lines on the lists`) : 'No one found';
+  $('#rows').textContent = ''; shown = 0; openRow = -1; more(); const any = asked(), box = $('#chips'); box.textContent = '';
+  $('#count').textContent = found.length ? (any || $('#inmap').checked ? women(found.length) : 'Where the women lived. Select a circle to see who they were.') : 'No one found';
   if (listOnly >= 0) chip(`List from ${place(listOnly)}, ${women(C.l_count[listOnly])}`, () => { listOnly = -1; $('#sort').value = 'best'; }); if (only) chip('Chosen on the map', () => { only = null; }); box.hidden = !box.children.length;
   if (!found.length) $('#rows').innerHTML = `<li class="none"><p>Nobody matches this search.</p><p>Try only a last name, or the first letters of it. Many women wrote an initial or their husband’s name, and the spelling varies. Clear “Exact spelling only” if it is ticked.</p></li>`;
   $('#csv').disabled = !found.length;
@@ -148,7 +155,7 @@ function initMap() {
 function popup(b) {
   const set = new Set(b.p), rows = []; for (const i of found) if (set.has(C.point[i])) { rows.push(i); if (rows.length > 5) break; }
   const el = document.createElement('div'); el.innerHTML = `<p><strong>${women(b.n)}</strong></p><p>${rows.slice(0, 5).map(i => esc(name(i))).join('<br>')}${b.n > 5 ? '<br>…' : ''}</p><p><button class="plain" type="button">${b.n === 1 ? 'Show her' : 'List them'}</button>${map.getZoom() < 16 && b.p.length > 1 ? ' · <button class="plain" type="button">Zoom in</button>' : ''}</p>`;
-  const [a, z] = el.querySelectorAll('button'); a.onclick = () => { only = set; map.closePopup(); view('list'); run(); $('#results').focus({ preventScroll: true }); if (found.length === 1) toggle($('#rows li'), true); };
+  const [a, z] = el.querySelectorAll('button'); a.onclick = () => { const here = map.containerPointToLatLng([b.x, b.y]), wide = $('main').classList.contains('start'); only = set; map.closePopup(); view('list'); run(); if (wide && map.getSize().x) { quiet = true; map.setView(here, map.getZoom(), { animate: false }); quiet = false; } $('#results').focus({ preventScroll: true }); if (found.length === 1) toggle($('#rows li'), true); };
   if (z) z.onclick = () => { map.closePopup(); map.fitBounds(L.latLngBounds(b.p.map(p => [lat(p), lon(p)])).pad(.2), { maxZoom: 17 }); };
   L.popup({ maxWidth: 260 }).setLatLng(map.containerPointToLatLng([b.x, b.y])).setContent(el).openOn(map);
 }
@@ -156,7 +163,9 @@ let quiet = false;
 function draw() { if (!layer) return; const n = new Uint32Array(C.p_lat.length); for (const i of found) n[C.point[i]]++; layer.n = n; layer.redraw(); }
 function clip() { const b = map.getBounds(), ok = new Uint8Array(C.p_lat.length); for (let p = 0; p < ok.length; p++) ok[p] = C.p_prec[p] && b.contains([lat(p), lon(p)]) ? 1 : 0; found = found.filter(i => ok[C.point[i]]); }
 function fit() {
-  if (!map || $('#inmap').checked || !found.length) return; let s = 90, w = 180, n = -90, e = -180, any = false; const la = [], lo = [];
+  if (!map || $('#inmap').checked || !found.length) return;
+  if ($('main').classList.contains('start')) { quiet = true; map.fitBounds([[55.25, 11], [68.6, 24.2]], { animate: false }); quiet = false; return; }      /* all of Sweden */
+  let s = 90, w = 180, n = -90, e = -180, any = false; const la = [], lo = [];
   for (const i of found) { const p = C.point[i]; if (!C.p_prec[p]) continue; const a = lat(p), o = lon(p); if (C.p_country[p]) continue; la.push(a); lo.push(o); any = true; } if (!any) { for (const i of found) { const p = C.point[i]; if (C.p_prec[p]) { la.push(lat(p)); lo.push(lon(p)); } } if (!la.length) return; }
   const cut = a => { a.sort((x, y) => x - y); const k = a.length > 5000 ? Math.floor(a.length * .004) : Math.floor(a.length * .03); return [a[k], a[a.length - 1 - k]]; }; [s, n] = cut(la); [w, e] = cut(lo);
   quiet = true; map.fitBounds([[s, w], [n, e]], { padding: [26, 26], maxZoom: 13, animate: false }); quiet = false;
