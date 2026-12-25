@@ -7,7 +7,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const C = {}, D = {}; let ROWS = 0, PREC = [], K = null;
 const PAGE = 50, FIELDS = ['first', 'last', 'occ', 'addr', 'place', 'county', 'marst', 'read'];
 const FLAG = { 0: 'read by volunteers', 1: 'volunteers were in doubt; AI read the same', 2: 'uncertain: volunteers were in doubt, and AI read something else', 3: 'volunteers read a part, AI completed it', 4: 'read by AI, high certainty', 5: 'read by AI, medium certainty', 6: 'read by AI, low certainty', 7: 'nothing written on the list', 8: 'cannot be read', 9: '', 10: 'uncertain: volunteers were in doubt', 11: 'read by volunteers' };
-const PTEXT = { none: 'not located', house: 'the house number, on a map of 1914', street: 'the middle of the street', place: 'the village, farm or town', town: 'the town; the street or block was not found', parish: 'the parish; the farm or house was not found', list: 'the place of the list, since no address was written' };
+const PTEXT = { none: 'not located', house: 'the house number', street: 'the street; the exact house is not known', place: 'the village, farm or town', town: 'the town; the street or block was not found', parish: 'the parish; the farm or house was not found', list: 'the place of the list, since no address was written' };
 const MARST = { 1: 'Single', 2: 'Married', 3: 'Separated or divorced', 4: 'Widowed' };
 
 /* ---------- loading ---------- */
@@ -34,7 +34,7 @@ const sound = s => join(s).replace(/[äæé]/g, 'e').normalize('NFD').replace(/[
   .replace(/sch/g, 'sk').replace(/ch|ck/g, 'k').replace(/qu|qv|kw/g, 'kv').replace(/c(?=[eiy])/g, 's').replace(/[cq]/g, 'k').replace(/ph/g, 'f').replace(/th|dt/g, 't').replace(/fv|hv|w/g, 'v').replace(/f(?=s|$)/g, 'v').replace(/x/g, 'ks').replace(/z/g, 's').replace(/^[hlgd]j/, 'j').replace(/([a-z])\1+/g, '$1')).join(' ');
 function keys() {      /* every distinct text once: folded, and as it sounds */
   const mk = a => ({ f: a.map(s => ` ${fold(s)} `), s: a.map(s => ` ${sound(s)} `) });
-  K = { first: mk(D.first_name), last: mk(D.last_name), title: mk(D.title), occ: mk(D.occupation), hisco: mk(D.hisco), addr: mk(D.address), place: mk(D.l_place), county: mk(D.l_county), parish: mk(D.p_parish) };
+  K = { first: mk(D.first_name), last: mk(D.last_name), title: mk(D.title), occ: mk(D.occupation), hisco: mk(D.hisco), addr: mk(D.address), place: mk(D.l_place), county: mk(D.l_county), parish: mk(D.p_parish), country: mk(D.p_country) };
 }
 const tokens = q => { const t = []; q.replace(/"([^"]+)"|(\S+)/g, (_, a, b) => { const f = fold(a || b); if (f) t.push({ raw: a || b, f, s: sound(a || b) }); }); return t; };
 /* 4 the whole field, 3 a whole word, 2 the start of a word, 1 another spelling, 0 no */
@@ -47,11 +47,11 @@ function hits(dic, t, exact) {
 /* ---------- search ---------- */
 let state = {}, found = new Uint32Array(0), score = null, shown = 0, only = null, listOnly = -1, openRow = -1;
 function run() {
-  const ex = !!state.exact, q = tokens(state.q || ''), F = { first: ['first'], last: ['last'], occ: ['title', 'occ', 'hisco'], addr: ['addr'], place: ['place', 'parish'] }, tests = [];
+  const ex = !!state.exact, q = tokens(state.q || ''), F = { first: ['first'], last: ['last'], occ: ['title', 'occ', 'hisco'], addr: ['addr'], place: ['place', 'parish', 'country'] }, tests = [];
   const cols = { first: C.first_name, last: C.last_name, title: C.title, occ: C.occupation, hisco: C.hisco, addr: C.address };
-  const add = (t, dics) => { const row = [], li = [], pt = []; for (const d of dics) { const h = hits(d, t, ex); if (d === 'place') li.push([C.l_place, h]); else if (d === 'county') li.push([C.l_county, h]); else if (d === 'parish') pt.push([C.p_parish, h]); else row.push([cols[d], h, d === 'first' || d === 'last' ? 2 : 0]); }
+  const add = (t, dics) => { const row = [], li = [], pt = []; for (const d of dics) { const h = hits(d, t, ex); if (d === 'place') li.push([C.l_place, h]); else if (d === 'county') li.push([C.l_county, h]); else if (d === 'parish') pt.push([C.p_parish, h]); else if (d === 'country') pt.push([C.p_country, h]); else row.push([cols[d], h, d === 'first' || d === 'last' ? 2 : 0]); }
     const L = new Uint8Array(C.l_place.length), P = new Uint8Array(C.p_lat.length); for (const [c, h] of li) for (let i = 0; i < L.length; i++) if (h[c[i]] > L[i]) L[i] = h[c[i]]; for (const [c, h] of pt) for (let i = 0; i < P.length; i++) if (h[c[i]] > P[i]) P[i] = h[c[i]]; tests.push({ row, L: li.length ? L : null, P: pt.length ? P : null }); };
-  for (const t of q) add(t, ['first', 'last', 'title', 'occ', 'hisco', 'addr', 'place', 'county', 'parish']);
+  for (const t of q) add(t, ['first', 'last', 'title', 'occ', 'hisco', 'addr', 'place', 'county', 'parish', 'country']);
   for (const f in F) for (const t of tokens(state[f] || '')) add(t, F[f]);
   const co = state.county ? D.l_county.indexOf(state.county) : -1, ms = +state.marst || 0, rd = state.read || '', out = new Uint32Array(ROWS), sc = new Uint8Array(ROWS); let n = 0;
   for (let i = 0; i < ROWS; i++) {
@@ -109,7 +109,7 @@ function chip(text, off) { const b = document.createElement('button'); b.type = 
 function card(i) {
   const l = C.list[i], p = C.point[i], pr = prec(p), par = D.p_parish[C.p_parish[p]], R = [], add = (k, v) => v && R.push(`<dt>${k}</dt><dd>${v}</dd>`), fl = (col, label) => { const f = C[col][i]; return f && f !== 9 && f !== 11 ? `${label}: ${FLAG[f]}` : ''; };
   add('Title', esc(D.title[C.title[i]])); add('Occupation', [esc(D.occupation[C.occupation[i]]), D.hisco[C.hisco[i]] ? `<span class="sub">${esc(D.hisco[C.hisco[i]])} (HISCO)</span>` : ''].filter(Boolean).join(' · ')); add('Marital status', MARST[C.marst[i]] ? `${MARST[C.marst[i]]} <span class="sub">(from the title)</span>` : '');
-  add('Address', esc(D.address[C.address[i]])); add('List', `${esc(place(l))}, ${esc(county(l))}, line ${C.line[i]} of the list`); if (par) add('Parish in 1914', esc(par));
+  add('Address', esc(D.address[C.address[i]])); add('List', `${esc(place(l))}, ${esc(county(l))}, line ${C.line[i]} of the list`); if (par) add('Parish in 1914', esc(par)); add('Country', esc(D.p_country[C.p_country[p]]));
   add('Coordinates', pr === 'none' ? 'The address could not be located' : `${lat(p).toFixed(5)}, ${lon(p).toFixed(5)} <span class="sub">(${PTEXT[pr]}; source: ${esc(D.p_source[C.p_source[p]])})</span>`);
   const ct = D.contribution[C.contribution[i]]; if (+ct > 0) add('Contribution', `${esc(ct)} kronor`);
   const fs = [fl('first_name_flag', 'First name'), fl('last_name_flag', 'Last name'), fl('title_flag', 'Title'), fl('occupation_flag', 'Occupation'), fl('address_flag', 'Address')].filter(Boolean); add('Reading', C.added[i] ? `The whole line was read by AI${fs.length ? `. ${fs.join('. ')}` : ''}` : fs.length ? fs.join('. ') : 'Read by volunteers'); add('Identifier', entryId(i));
@@ -157,7 +157,7 @@ function draw() { if (!layer) return; const n = new Uint32Array(C.p_lat.length);
 function clip() { const b = map.getBounds(), ok = new Uint8Array(C.p_lat.length); for (let p = 0; p < ok.length; p++) ok[p] = C.p_prec[p] && b.contains([lat(p), lon(p)]) ? 1 : 0; found = found.filter(i => ok[C.point[i]]); }
 function fit() {
   if (!map || $('#inmap').checked || !found.length) return; let s = 90, w = 180, n = -90, e = -180, any = false; const la = [], lo = [];
-  for (const i of found) { const p = C.point[i]; if (!C.p_prec[p]) continue; const a = lat(p), o = lon(p); if (a < 55 || o < 10.5 || o > 24.5) continue; la.push(a); lo.push(o); any = true; } if (!any) return;
+  for (const i of found) { const p = C.point[i]; if (!C.p_prec[p]) continue; const a = lat(p), o = lon(p); if (C.p_country[p]) continue; la.push(a); lo.push(o); any = true; } if (!any) { for (const i of found) { const p = C.point[i]; if (C.p_prec[p]) { la.push(lat(p)); lo.push(lon(p)); } } if (!la.length) return; }
   const cut = a => { a.sort((x, y) => x - y); const k = a.length > 5000 ? Math.floor(a.length * .004) : Math.floor(a.length * .03); return [a[k], a[a.length - 1 - k]]; }; [s, n] = cut(la); [w, e] = cut(lo);
   quiet = true; map.fitBounds([[s, w], [n, e]], { padding: [26, 26], maxZoom: 13, animate: false }); quiet = false;
 }
@@ -186,8 +186,8 @@ $('#rows').addEventListener('click', async e => {
   if (act.dataset.do === 'copy') { const url = `${location.origin}${location.pathname}?id=${entryId(i)}`; try { await navigator.clipboard.writeText(url); act.textContent = 'Copied'; } catch (err) { prompt('Link', url); } setTimeout(() => { act.textContent = 'Copy link'; }, 1800); }
 });
 $('#csv').onclick = () => {
-  const q = v => /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v, out = ['entry_id,first_name,last_name,title,occupation,address,place_of_list,county,parish_1914,latitude,longitude,precision,first_name_flag,last_name_flag,riksarkivet_url,fromthepage_url'];
-  for (const i of found) { const l = C.list[i], p = C.point[i], no = !C.p_prec[p]; out.push([entryId(i), D.first_name[C.first_name[i]], D.last_name[C.last_name[i]], D.title[C.title[i]], D.occupation[C.occupation[i]], D.address[C.address[i]], D.l_place[C.l_place[l]], county(l), D.p_parish[C.p_parish[p]], no ? '' : lat(p), no ? '' : lon(p), prec(p), C.first_name_flag[i], C.last_name_flag[i], archive(l), ftp(l)].map(q).join(',')); }
+  const q = v => /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v, out = ['entry_id,first_name,last_name,title,occupation,address,place_of_list,county,parish_1914,country,latitude,longitude,precision,first_name_flag,last_name_flag,riksarkivet_url,fromthepage_url'];
+  for (const i of found) { const l = C.list[i], p = C.point[i], no = !C.p_prec[p]; out.push([entryId(i), D.first_name[C.first_name[i]], D.last_name[C.last_name[i]], D.title[C.title[i]], D.occupation[C.occupation[i]], D.address[C.address[i]], D.l_place[C.l_place[l]], county(l), D.p_parish[C.p_parish[p]], D.p_country[C.p_country[p]] || (no ? '' : 'Sweden'), no ? '' : lat(p), no ? '' : lon(p), prec(p), C.first_name_flag[i], C.last_name_flag[i], archive(l), ftp(l)].map(q).join(',')); }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff', out.join('\n')], { type: 'text/csv' })); a.download = 'suffrage-petition-1913.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
 $('.theme').onclick = () => { const t = dark() ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('monir-theme-preference', t); } catch (e) { /* storage unavailable */ } layer?.redraw(); };
