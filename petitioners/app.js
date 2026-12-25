@@ -4,11 +4,11 @@
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const nf = new Intl.NumberFormat('en-US'), N = n => nf.format(n), women = n => `${N(n)} ${n === 1 ? 'woman' : 'women'}`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const C = {}, D = {}; let VERSION = '', ROWS = 0, PREC = [], K = null;
+const C = {}, D = {}; let VERSION = '', ROWS = 0, PREC = [], TOWNS = new Set(), K = null;
 const PAGE = 50, FIELDS = ['first', 'last', 'occ', 'addr', 'place', 'county', 'marst', 'read'];
 const FLAG = { 0: 'read by volunteers', 1: 'volunteers were in doubt; AI read the same', 2: 'uncertain: volunteers were in doubt, and AI read something else', 3: 'volunteers read a part, AI completed it', 4: 'read by AI, high certainty', 5: 'read by AI, medium certainty', 6: 'read by AI, low certainty', 7: 'nothing written on the list', 8: 'cannot be read', 9: '', 10: 'uncertain: volunteers were in doubt', 11: 'read by volunteers' };
 const PTEXT = { none: 'not located', house: 'the house number', street: 'the street; the exact house is not known', place: 'the village, farm or town', town: 'the town; the street or block was not found', parish: 'the parish; the farm or house was not found', list: 'the place of the list, since no address was written' };
-const PGROUP = { house: 'at the house number', street: 'on the street', place: 'at the farm, village or town', town: 'at the farm, village or town', parish: 'in the parish only', list: 'at the place of the list', none: 'not located' }, LABEL = { first: 'First name', last: 'Last name', occ: 'Title or occupation', addr: 'Address', place: 'Place', county: 'County', marst: 'Marital status', read: 'Name read by' };
+const PGROUP = { house: 'at the house number', street: 'on the street', place: 'at the farm, village or town', town: 'at the farm, village or town', parish: 'known only to the parish or town', list: 'at the place of the list', none: 'not located' }, LABEL = { first: 'First name', last: 'Last name', occ: 'Title or occupation', addr: 'Address', place: 'Place', county: 'County', marst: 'Marital status', read: 'Name read by' };
 const MARST = { 1: 'Single', 2: 'Married', 3: 'Separated or divorced', 4: 'Widowed' };
 const STATUS = { single: 1, unmarried: 1, miss: 1, married: 2, mrs: 2, wife: 2, divorced: 3, separated: 3, widow: 4, widows: 4, widowed: 4 };      /* English words for what the titles say */
 /* English words for occupations that HISCO calls something else */
@@ -22,7 +22,7 @@ const TOWN = { 'Uppsala län': 'Uppsala', 'Stockholms län': 'Stockholm', 'Malm�
 
 /* ---------- loading ---------- */
 async function load() {
-  const res = await fetch('data.v3.bin'); if (!res.ok) throw new Error('data');
+  const res = await fetch('data.v4.bin'); if (!res.ok) throw new Error('data');
   const total = +res.headers.get('content-length') || 2970000, reader = res.body.getReader(), parts = []; let got = 0;
   for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; $('#load').value = Math.min(99, 100 * got / total); }
   const blob = new Blob(parts), head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
@@ -33,7 +33,7 @@ async function load() {
     for (let b = 0; b < w; b++) { const p = base + off + b * len; if (b === 0) for (let i = 0; i < len; i++) a[i] = bytes[p + i]; else { const f = 256 ** b; for (let i = 0; i < len; i++) a[i] += bytes[p + i] * f; } }
     C[name] = a;
   }
-  Object.assign(D, H.dict); ROWS = H.rows; PREC = H.prec; VERSION = H.version; $$('.version').forEach(e => { e.textContent = VERSION; });
+  Object.assign(D, H.dict); ROWS = H.rows; PREC = H.prec; TOWNS = new Set(H.towns); VERSION = H.version; $$('.version').forEach(e => { e.textContent = VERSION; });
 }
 
 /* ---------- spelling ---------- */
@@ -100,6 +100,14 @@ function order() {
 const imageId = l => `${30002880 + C.l_vol[l]}_${String(C.l_img[l]).padStart(5, '0')}`, entryId = i => `${imageId(C.list[i])}-${String(C.num[i]).padStart(3, '0')}`;
 const archive = l => `https://sok.riksarkivet.se/bildvisning/${imageId(l)}`, ftp = l => `https://fromthepage.com/riksarkivet/i-demokratins-namn/${D.l_work[C.l_work[l]]}/display/${C.l_page[l]}`;
 const lat = p => C.p_lat[p] / 1e5, lon = p => (C.p_lon[p] - 18000000) / 1e5, prec = p => PREC[C.p_prec[p]], place = l => D.l_place[C.l_place[l]] || 'Place not stated', county = l => { const c = D.l_county[C.l_county[l]]; return ABROAD[c] || c; };
+/* where only the parish or the town is known: its borders, fetched the first time they are needed */
+const areaOf = p => D.p_area[C.p_area[p]], inTown = p => TOWNS.has(areaOf(p)); let AREAS = null, shape = null, sheet = null;
+const areas = () => AREAS || (AREAS = fetch('areas.v1.json').then(r => { if (!r.ok) throw new Error('areas'); return r.json(); }).catch(() => { AREAS = null; return {}; }));
+const areaText = p => { const k = prec(p), w = inTown(p) ? 'town' : 'parish'; return k === 'list' ? `Probably in the ${w} outlined on the map, where she signed. She wrote no address` : `Somewhere in the ${w} outlined on the map. ${k === 'place' ? 'She wrote only its name' : 'We could not find the rest of the address'}`; };
+async function outline(p) {
+  if (shape) { shape.remove(); shape = null; } sheet = p; if (p < 0 || !areaOf(p)) return; const a = (await areas())[areaOf(p)]; if (!a || sheet !== p) return;
+  shape = L.polygon(a[3].map(r => [r]), { color: dark() ? '#fff' : '#171716', weight: 2, dashArray: '6 5', fillColor: dark() ? '#e0a1ad' : '#a11833', fillOpacity: .1, interactive: false }).addTo(map); return a;
+}
 function name(i) {
   const f = D.first_name[C.first_name[i]], l = D.last_name[C.last_name[i]], a = C.first_name_flag[i], b = C.last_name_flag[i];
   if (!f && !l) return C.crossed[i] ? 'Crossed out' : 'Name cannot be read';
@@ -111,7 +119,7 @@ function hl(text, words) {      /* underline what was searched for */
   return text.split(/([^\p{L}\p{N}]+)/u).map((w, k) => { if (k % 2 || !w) return esc(w); const f = fold(w), s = sound(w); return words.some(t => t.f.split(' ').some((x, j) => f === x || (!state.exact && !/^\d+$/.test(x) && (f.startsWith(x) || (t.s.split(' ')[j] || '').length > 2 && s.startsWith(t.s.split(' ')[j]))))) ? `<mark>${esc(w)}</mark>` : esc(w); }).join('');
 }
 /* the parish where she lived, when her own address was found and the name of the list does not already say it */
-function parishOf(i) { const p = C.point[i], a = D.p_parish[C.p_parish[p]], k = prec(p); return a && k !== 'list' && k !== 'none' && !fold(a).includes(fold(place(C.list[i])).split(' ')[0].slice(0, 6)) && !fold(a).includes(fold(D.address[C.address[i]]).slice(0, 6)) ? `, <br>in ${esc(a)} (parish)` : ''; }
+function parishOf(i) { const p = C.point[i], a = D.p_parish[C.p_parish[p]], k = prec(p); return a && !inTown(p) && k !== 'list' && k !== 'none' && !fold(a).includes(fold(place(C.list[i])).split(' ')[0].slice(0, 6)) && !fold(a).includes(fold(D.address[C.address[i]]).slice(0, 6)) ? `, <br>in ${esc(a)} (parish)` : ''; }
 function item(i, W) {
   const l = C.list[i], t = D.title[C.title[i]], o = D.occupation[C.occupation[i]], a = D.address[C.address[i]], q = W.q;
   const li = document.createElement('li'); li.dataset.i = i;
@@ -132,7 +140,7 @@ function render() {
   $('#count').textContent = found.length ? (any || $('#inmap').checked ? women(found.length) : 'Where the women lived. Select a circle to see who they were.') : 'No one found';
   if (listOnly >= 0) chip(`List from ${place(listOnly)}, ${women(C.l_count[listOnly])}`, () => { listOnly = -1; $('#sort').value = 'best'; }); if (only) chip(`On the map: ${onlyName}`, () => { only = null; }); for (const f of FIELDS) if (state[f]) { const el = form.elements[f]; chip(`${LABEL[f]}: ${el.tagName === 'SELECT' ? el.selectedOptions[0].text : state[f]}`, () => { el.value = ''; read(); }); }
   if (state.exact) chip('Exact spelling only', () => { form.elements.exact.checked = false; read(); }); box.hidden = !box.children.length;
-  const pv = Object.values(W).flat().filter(t => PROV[t.f]).map(t => `${t.raw} is searched as ${PROV[t.f].split('|').map(x => x.replace(/ län$/, '')).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${PROV[t.f].includes('|') ? 'counties' : 'county'}`), pn = {}; for (const i of found) { const k = PGROUP[prec(C.point[i])]; pn[k] = (pn[k] || 0) + 1; }
+  const pv = Object.values(W).flat().filter(t => PROV[t.f]).map(t => `${t.raw} is searched as ${PROV[t.f].split('|').map(x => x.replace(/ län$/, '')).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${PROV[t.f].includes('|') ? 'counties' : 'county'}`), pn = {}; for (const i of found) { const k = PGROUP[areaOf(C.point[i]) && prec(C.point[i]) !== 'list' ? 'parish' : prec(C.point[i])]; pn[k] = (pn[k] || 0) + 1; }
   $('#exactly').hidden = !loose || !found.length; $('#csv').hidden = $('#sort').parentNode.hidden = !found.length;
   $('#note').textContent = !any || !found.length ? '' : [loose ? 'Similar spellings and longer words with the same beginning are included' : '', ...pv, `On the map: ${[...new Set(Object.values(PGROUP))].filter(k => pn[k]).map(k => `${N(pn[k])} ${k}`).join(', ')}`, state.marst ? '' : `By title: ${(m => [[2, 'married'], [1, 'single'], [4, 'widowed'], [3, 'separated'], [9, 'not stated']].filter(([k]) => m[k]).map(([k, w]) => `${N(m[k])} ${w}`).join(', '))(found.reduce((m, i) => { m[C.marst[i]] = (m[C.marst[i]] || 0) + 1; return m; }, {}))}`].filter(Boolean).map(x => `${x}.`).join(' '); $('#note').hidden = !$('#note').textContent;
   if (!found.length && $('.panes').dataset.view === 'map') view('list');
@@ -145,8 +153,8 @@ function chip(text, off) { const b = document.createElement('button'); b.type = 
 function card(i) {
   const l = C.list[i], p = C.point[i], pr = prec(p), par = D.p_parish[C.p_parish[p]], R = [], add = (k, v) => v && R.push(`<dt>${k}</dt><dd>${v}</dd>`), fl = (col, label) => { const f = C[col][i]; return f && f !== 9 && f !== 11 ? `${label}: ${FLAG[f]}` : ''; };
   add('Title', [esc(D.title[C.title[i]]), gloss(D.title[C.title[i]]) && `<span class="sub">(${gloss(D.title[C.title[i]])})</span>`].filter(Boolean).join(' ')); add('Occupation', [esc(D.occupation[C.occupation[i]]), D.hisco[C.hisco[i]] ? `<span class="sub">${esc(D.hisco[C.hisco[i]])} (HISCO)</span>` : ''].filter(Boolean).join(' · ')); add('Marital status', MARST[C.marst[i]] ? `${MARST[C.marst[i]]} <span class="sub">(from what she wrote)</span>` : ''); add('Born', C.born[i] || ''); add('Age', C.age[i] || '');
-  add('Address', esc(D.address[C.address[i]])); add('List', `${esc(place(l))}, ${esc(county(l))}, line ${C.line[i]} of the list`); if (par) add('Parish in 1914', esc(par)); add('Country', esc(D.p_country[C.p_country[p]]));
-  add('Coordinates', pr === 'none' ? 'The address could not be located' : `${lat(p).toFixed(5)}, ${lon(p).toFixed(5)} <span class="sub">(${PTEXT[pr]}; source: ${esc(D.p_source[C.p_source[p]])})</span>`);
+  add('Address', esc(D.address[C.address[i]])); add('List', `${esc(place(l))}, ${esc(county(l))}, line ${C.line[i]} of the list`); if (par) add('Parish in 1914', inTown(p) ? 'not known, since the town had several' : esc(par)); add('Country', esc(D.p_country[C.p_country[p]]));
+  if (areaOf(p)) add('Where she lived', `${areaText(p)}.`); add('Coordinates', pr === 'none' ? 'The address could not be located' : areaOf(p) ? `${lat(p).toFixed(5)}, ${lon(p).toFixed(5)} <span class="sub">(a best guess within the area; source: ${esc(D.p_source[C.p_source[p]])})</span>` : `${lat(p).toFixed(5)}, ${lon(p).toFixed(5)} <span class="sub">(${PTEXT[pr]}; source: ${esc(D.p_source[C.p_source[p]])})</span>`);
   const ct = D.contribution[C.contribution[i]]; if (+ct > 0) add('Gave to the campaign', +ct < 1 ? `${Math.round(ct * 100)} öre` : `${esc(ct)} ${+ct === 1 ? 'krona' : 'kronor'}`);
   const fs = [fl('first_name_flag', 'First name'), fl('last_name_flag', 'Last name'), fl('title_flag', 'Title'), fl('occupation_flag', 'Occupation'), fl('address_flag', 'Address')].filter(Boolean); add('Text read by', C.added[i] ? `AI, the whole line${fs.length ? `. ${fs.join('. ')}` : ''}` : fs.length ? fs.join('. ') : 'volunteers'); add('Identifier', entryId(i));
   const d = document.createElement('div'); d.className = 'card';
@@ -173,7 +181,7 @@ function initMap() {
       cells = [...bins.values()]; let mx = 1; for (const b of cells) { b.x /= b.n; b.y /= b.n; if (b.n > mx) mx = b.n; } const top = Math.min(26, 5 + 2.2 * Math.log2(mx)); for (const b of cells) b.r = Math.max(2.4, top * Math.sqrt(b.n / mx)); cells.sort((a, b) => b.r - a.r);
       const col = dark() ? '224,161,173' : '161,24,51'; g.lineWidth = .8; for (const b of cells) { g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fillStyle = `rgba(${col},${b.r > 6 ? .38 : .62})`; g.fill(); g.strokeStyle = `rgba(${col},.95)`; g.stroke(); }
       if (only && sel < 0) for (const b of cells) if (b.p.some(p => only.has(p))) { g.beginPath(); g.arc(b.x, b.y, b.r + 4, 0, 7); g.lineWidth = 3; g.strokeStyle = dark() ? '#fff' : '#171716'; g.stroke(); }
-      if (sel >= 0) { const q = map.latLngToContainerPoint([lat(sel), lon(sel)]); g.beginPath(); g.arc(q.x, q.y, 11, 0, 7); g.lineWidth = 3; g.strokeStyle = dark() ? '#fff' : '#171716'; g.stroke(); }
+      if (sel >= 0 && !areaOf(sel)) { const q = map.latLngToContainerPoint([lat(sel), lon(sel)]); g.beginPath(); g.arc(q.x, q.y, 11, 0, 7); g.lineWidth = 3; g.strokeStyle = dark() ? '#fff' : '#171716'; g.stroke(); }
     }
   });
   layer = new Dots().addTo(map); const tip = document.createElement('div'); tip.className = 'maptip'; tip.hidden = true; map.getContainer().append(tip);
@@ -191,7 +199,7 @@ function around(set, one) {
   const top = m => [...m].sort((a, b) => b[1] - a[1])[0], up = (m, k) => m.set(k, (m.get(k) || 0) + 1), pl = new Map(), ad = new Map(), st = new Map(), pr = new Map(), pts = [...set], same = one || pts.every(p => C.p_lat[p] === C.p_lat[pts[0]] && C.p_lon[p] === C.p_lon[pts[0]]); let all = 0;
   for (const i of one ? C.point.keys() : matched) { const p = C.point[i]; if (!set.has(p)) continue; const a = D.address[C.address[i]]; all++; up(pl, C.l_place[C.list[i]]); up(pr, prec(p)); if (a) { up(ad, a.replace(/[\s.,]+$/, '')); const s = a.replace(/[^\p{L} ]+/gu, ' ').trim().split(' ')[0]; if (s.length > 4) up(st, s); } }
   const [k, m] = top(pl), town = D.l_place[k] || 'an unnamed place', kind = top(pr)[0], [a] = top(ad) || [''], [s, sn] = top(st) || ['', 0], add = x => (x && !fold(town).includes(fold(x)) && !fold(x).includes(fold(town)) ? `${x}, ${town}` : fold(x).includes(fold(town)) ? x : town);
-  if (same) return [kind === 'list' ? town : kind === 'street' ? add(s) : add(a), { house: 'The point stands at the house number.', street: 'The street is known, but not the house.', place: 'The point shows the farm, village or town.', town: 'The point shows the town.', parish: 'Only the parish is known.', list: 'No address was written, so the point shows the place of the list.' }[kind]];
+  if (same) return [kind === 'list' ? town : kind === 'street' ? add(s) : add(a), { house: 'The point stands at the house number.', street: 'The street is known, but not the house.', place: areaOf(pts[0]) ? 'The point shows the farm, village or town. Those who wrote only the name of the parish or town may have lived anywhere in it.' : 'The point shows the farm, village or town.', town: 'Only the town or parish is known. They may have lived anywhere in it.', parish: 'Only the parish is known. They may have lived anywhere in it.', list: 'No address was written, so the point shows the place of the list.' }[kind]];
   const near = map.getZoom() >= 14 && ['house', 'street'].includes(kind) && sn > all * .3; return [`${near || m < all * .6 ? 'Around ' : ''}${near ? add(s) : town}`, ''];
 }
 function popup(b) {
@@ -201,7 +209,7 @@ function popup(b) {
   if (z) z.onclick = () => { map.closePopup(); map.fitBounds(L.latLngBounds(b.p.map(p => [lat(p), lon(p)])).pad(.2), { maxZoom: 17 }); };
   L.popup({ maxWidth: 260 }).setLatLng(map.containerPointToLatLng([b.x, b.y])).setContent(el).openOn(map);
 }
-function label(i) { const p = C.point[i], a = D.address[C.address[i]], el = document.createElement('div'); el.innerHTML = `<p><strong>${esc(name(i))}</strong></p><p>${a ? `${esc(a)}<br>` : ''}<span class="sub">The point shows ${esc(PTEXT[prec(p)])}, on a map of today.</span></p>`; L.popup({ maxWidth: 250, offset: [0, -8], autoPan: false }).setLatLng([lat(p), lon(p)]).setContent(el).openOn(map); }
+function label(i) { const p = C.point[i], a = D.address[C.address[i]], el = document.createElement('div'); el.innerHTML = `<p><strong>${esc(name(i))}</strong></p><p>${a ? `${esc(a)}<br>` : ''}<span class="sub">${areaOf(p) ? `${areaText(p)}. The circle is a best guess.` : `The point shows ${esc(PTEXT[prec(p)])}, on a map of today.`}</span></p>`; L.popup({ maxWidth: 250, offset: [0, -8], autoPan: false }).setLatLng([lat(p), lon(p)]).setContent(el).openOn(map); }
 function open(i) { const at = found.indexOf(i); while (at >= shown) more(); const li = $(`#rows>li[data-i="${i}"]`); if (li) { toggle(li, true); li.scrollIntoView({ block: 'center' }); } }
 let quiet = false;
 function draw() { if (!layer) return; const n = new Uint32Array(C.p_lat.length); for (const i of matched) n[C.point[i]]++; layer.n = n; layer.redraw(); }
@@ -214,7 +222,7 @@ function fit() {
   const cut = a => { a.sort((x, y) => x - y); const k = a.length > 5000 ? Math.floor(a.length * .004) : Math.floor(a.length * .03); return [a[k], a[a.length - 1 - k]]; }; [s, n] = cut(la); [w, e] = cut(lo);
   quiet = true; map.fitBounds([[s, w], [n, e]], { padding: [26, 26], maxZoom: 13, animate: false }); quiet = false;
 }
-function spot(p) { sel = p; if (!layer) return; if (p >= 0 && !map.getBounds().pad(-.05).contains([lat(p), lon(p)])) { quiet = true; map.panTo([lat(p), lon(p)], { animate: false }); quiet = false; } layer.redraw(); }
+function spot(p) { sel = p; if (!layer) return; outline(p); if (p >= 0 && !map.getBounds().pad(-.05).contains([lat(p), lon(p)])) { quiet = true; map.panTo([lat(p), lon(p)], { animate: false }); quiet = false; } layer.redraw(); }
 function view(v) { $('.panes').dataset.view = v; $$('.tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v)); if (v === 'map' && map) { map.invalidateSize(); if (openRow < 0) fit(); layer.redraw(); } }
 
 $('#back').onclick = () => { view('list'); const li = openRow >= 0 && $(`#rows>li[data-i="${openRow}"]`); (li || $('.status')).scrollIntoView({ block: 'start' }); };
@@ -251,7 +259,7 @@ $('#rows').addEventListener('click', async e => {
   const li = e.target.closest('#rows>li'); if (!li || li.className === 'none') return; if (e.target.closest('.row')) { toggle(li); return; } const act = e.target.closest('[data-do]'); if (!act) return; const i = +li.dataset.i;
   if (act.dataset.do === 'list') { form.reset(); read(); only = null; listOnly = C.list[i]; $('#sort').value = 'list'; save(); run(); fit(); const again = $(`#rows>li[data-i="${i}"]`); $('.status').scrollIntoView({ block: 'start' }); if (again) again.querySelector('.row').focus({ preventScroll: true }); }
   if (act.dataset.do === 'same') { const p = C.point[i]; form.reset(); read(); listOnly = -1; only = same(p).set; onlyName = around(only, true)[0]; view('list'); save(); run(); map.setView([lat(p), lon(p)], prec(p) === 'house' ? 16 : 13, { animate: false }); $('.status').scrollIntoView({ block: 'start' }); }
-  if (act.dataset.do === 'map') { view('map'); if (innerWidth <= 820) history.pushState(history.state, '', location.href); if (innerWidth <= 820) $('.mapwrap').scrollIntoView({ block: 'start' }); map.setView([lat(C.point[i]), lon(C.point[i])], { house: 16, street: 15 }[prec(C.point[i])] || 12, { animate: false }); spot(C.point[i]); label(i); }
+  if (act.dataset.do === 'map') { view('map'); if (innerWidth <= 820) history.pushState(history.state, '', location.href); if (innerWidth <= 820) $('.mapwrap').scrollIntoView({ block: 'start' }); map.setView([lat(C.point[i]), lon(C.point[i])], { house: 16, street: 15 }[prec(C.point[i])] || 12, { animate: false }); spot(C.point[i]); label(i); if (areaOf(C.point[i])) { const p = C.point[i]; await areas(); await new Promise(r => setTimeout(r)); if (sel === p && shape) { quiet = true; map.fitBounds(shape.getBounds(), { padding: [20, 20], maxZoom: 14, animate: false }); quiet = false; } } }
   if (act.dataset.do === 'copy' || act.dataset.do === 'cite') {
     const link = `${location.origin}${location.pathname}?id=${entryId(i)}`, l = C.list[i], was = act.dataset.do === 'copy' ? 'Link' : 'Reference', text = act.dataset.do === 'copy' ? link : `${name(i)}, ${place(l)}, ${county(l)}, line ${C.line[i]}, list ${imageId(l)} of the women’s suffrage petition 1913–14, National Archives of Sweden (${archive(l)}). In M. Bounadi and M. Folkestad (2026), Swedish Women’s Suffrage Petitioners, 1913–14, version ${VERSION}, ${link}`;
     let done = true; try { await navigator.clipboard.writeText(text); } catch (err) { done = false; }
@@ -259,8 +267,8 @@ $('#rows').addEventListener('click', async e => {
   }
 });
 $('#csv').onclick = () => {
-  const q = v => /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v, out = ['entry_id,first_name,last_name,title,marital_status,birth_year,occupation,occupation_hisco,address,place_of_list,county,parish_1914,country,latitude,longitude,precision,first_name_flag,last_name_flag,riksarkivet_url,fromthepage_url'];
-  for (const i of found) { const l = C.list[i], p = C.point[i], no = !C.p_prec[p]; out.push([entryId(i), D.first_name[C.first_name[i]], D.last_name[C.last_name[i]], D.title[C.title[i]], MARST[C.marst[i]] || '', C.born[i] || '', D.occupation[C.occupation[i]], D.hisco[C.hisco[i]], D.address[C.address[i]], D.l_place[C.l_place[l]], county(l), D.p_parish[C.p_parish[p]], D.p_country[C.p_country[p]] || (no ? '' : 'Sweden'), no ? '' : lat(p), no ? '' : lon(p), prec(p), C.first_name_flag[i], C.last_name_flag[i], archive(l), ftp(l)].map(q).join(',')); }
+  const q = v => /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v, out = ['entry_id,first_name,last_name,title,marital_status,birth_year,occupation,occupation_hisco,address,place_of_list,county,parish_1914,country,latitude,longitude,precision,area_code,first_name_flag,last_name_flag,riksarkivet_url,fromthepage_url'];
+  for (const i of found) { const l = C.list[i], p = C.point[i], no = !C.p_prec[p]; out.push([entryId(i), D.first_name[C.first_name[i]], D.last_name[C.last_name[i]], D.title[C.title[i]], MARST[C.marst[i]] || '', C.born[i] || '', D.occupation[C.occupation[i]], D.hisco[C.hisco[i]], D.address[C.address[i]], D.l_place[C.l_place[l]], county(l), D.p_parish[C.p_parish[p]], D.p_country[C.p_country[p]] || (no ? '' : 'Sweden'), no ? '' : lat(p), no ? '' : lon(p), prec(p), areaOf(p), C.first_name_flag[i], C.last_name_flag[i], archive(l), ftp(l)].map(q).join(',')); }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff', out.join('\n')], { type: 'text/csv' })); a.download = 'suffrage-petition-1913.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
 $('.theme').onclick = () => { const t = dark() ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('monir-theme-preference', t); } catch (e) { /* storage unavailable */ } layer?.redraw(); };
