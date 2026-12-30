@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang=en>
+<head>
+<meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<meta name=robots content="noindex,nofollow,noarchive">
+<meta name=referrer content=no-referrer>
+<title>Manhattan births by address</title>
+<link rel=icon href="../favicon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#faf9f5;color:#141413;font:400 18px/1.55 Georgia,serif}
+main{width:100%;max-width:440px}
+h1{font-size:clamp(30px,6vw,40px);line-height:1.1;font-weight:600;letter-spacing:-.012em;margin:0 0 14px}
+p{margin:0 0 24px;color:#5e5d59}
+label{display:block;font:500 14px/1 system-ui,sans-serif;margin-bottom:8px}
+input{width:100%;height:50px;padding:0 14px;font:400 17px ui-monospace,Menlo,monospace;color:#141413;background:#fff;border:1px solid #c9c5b8;border-radius:8px}
+input:focus{outline:2px solid #d97757;border-color:transparent}
+button{width:100%;height:50px;margin-top:12px;border:0;border-radius:8px;background:#d97757;color:#141413;font:600 16px system-ui,sans-serif;cursor:pointer}
+button:hover{background:#e58b6d}button:disabled{opacity:.6;cursor:default}
+button:focus-visible{outline:2px solid #141413;outline-offset:3px}
+#say{min-height:24px;margin:14px 0 0;font:400 15px/1.5 system-ui,sans-serif;color:#a3452a}
+</style>
+</head>
+<body>
+<main>
+<h1>Manhattan births by address</h1>
+<p>This page is locked. Enter the password to open it.</p>
+<form id=f>
+<input type=text name=username value=manhattanbirths autocomplete=username hidden>
+<label for=pw>Password</label>
+<input id=pw type=password name=password autocomplete=current-password autofocus required>
+<button id=go>Open</button>
+</form>
+<div id=say role=status></div>
+</main>
+<script>
+(() => {
+  // page.bin is salt (16 bytes), nonce (12 bytes) and the page, gzipped and encrypted with AES-256-GCM. The key is made from the password (PBKDF2-SHA-256, 1000000 rounds).
+  const $ = s => document.querySelector(s), say = t => { $('#say').textContent = t; };
+  const file = fetch('page.bin?v=a1aacd497d').then(r => { if (!r.ok) throw new Error('net'); return r.arrayBuffer(); });
+  file.catch(() => {});
+  $('#f').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!window.DecompressionStream || !window.crypto || !crypto.subtle) return say('This browser is too old. A current Chrome, Edge, Firefox or Safari works.');
+    $('#go').disabled = true; say('Opening …');
+    let html;
+    try {
+      const b = new Uint8Array(await file);
+      const k = await crypto.subtle.importKey('raw', new TextEncoder().encode($('#pw').value.trim()), 'PBKDF2', false, ['deriveKey']);
+      const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b.slice(0, 16), iterations: 1000000 }, k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      const z = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(16, 28) }, key, b.slice(28));
+      html = await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    } catch (x) {
+      $('#go').disabled = false; $('#pw').select();
+      return say(x.name === 'OperationError' ? 'Wrong password.' : 'The page could not be fetched. Check the internet and reload.');
+    }
+    document.open(); document.write(html); document.close();
+  });
+})();
+</script>
+</body>
+</html>
