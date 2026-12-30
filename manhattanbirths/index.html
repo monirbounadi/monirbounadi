@@ -38,7 +38,7 @@ button:focus-visible{outline:2px solid #141413;outline-offset:3px}
 (() => {
   // page.bin is salt (16 bytes), nonce (12 bytes) and the page, gzipped and encrypted with AES-256-GCM. The key is made from the password (PBKDF2-SHA-256, 1000000 rounds).
   const $ = s => document.querySelector(s), say = t => { $('#say').textContent = t; };
-  const file = fetch('page.bin?v=a1aacd497d').then(r => { if (!r.ok) throw new Error('net'); return r.arrayBuffer(); });
+  const file = fetch('page.bin?v=c7c2076ebe').then(r => { if (!r.ok) throw new Error('net'); return r.arrayBuffer(); });
   file.catch(() => {});
   $('#f').addEventListener('submit', async e => {
     e.preventDefault();
