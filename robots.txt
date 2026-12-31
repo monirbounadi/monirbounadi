@@ -1,4 +1,8 @@
 User-agent: *
 Allow: /
+# The whole tables are free on GitHub: https://github.com/monirbounadi/census1860 and https://github.com/monirbounadi/diet-of-estates
+Disallow: /riksdag/data/
+Disallow: /census1860-search/
+Disallow: /manhattanbirths/page.bin
 
 Sitemap: https://www.monirbounadi.com/sitemap.xml
