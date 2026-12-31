@@ -103,3 +103,4 @@ main{max-width:940px;padding-top:clamp(0px,6vh,60px);padding-bottom:60px}.theme{
 .pic svg{width:100%;height:100%;display:block}.pic path{stroke:var(--accent);stroke-width:1.6;vector-effect:non-scaling-stroke}
 .more{color:var(--muted);margin:20px 0 0}
 @media (max-width:720px){.sources{grid-template-columns:1fr;gap:18px}}
+footer{max-width:940px;margin-top:0;color:var(--muted)}
