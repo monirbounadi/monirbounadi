@@ -96,11 +96,14 @@ footer details{max-width:46rem;margin:0 0 4px}footer details ul{margin:4px 0 12p
 @media (max-width:720px){.known{grid-template-columns:1fr;gap:20px}}
 main{max-width:940px;padding-top:clamp(0px,6vh,60px);padding-bottom:60px}.theme{margin-left:auto}
 .intro .sub{font-size:1.18rem;margin-bottom:14px}h2{font-size:1.4rem;font-weight:600;margin:22px 0 12px}
-.sources{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
-.sources a{display:flex;flex-direction:column;height:100%;padding:16px 18px 18px;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text);text-decoration:none;line-height:1.4}
-.sources a:hover{border-color:var(--accent)}.sources b{font-weight:600;font-size:1.22rem;color:var(--link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.18em;margin:12px 0 4px}
-.pic{display:block;height:76px;overflow:hidden}.pic img{width:100%;height:100%;object-fit:cover;border-radius:3px;display:block}html[data-theme=dark] .pic img{filter:brightness(.86)}
+.sources{list-style:none;margin:0;padding:0;border-top:1px solid var(--text)}
+.sources li{display:grid;grid-template-columns:230px minmax(0,1fr);gap:26px;padding:22px 0;border-bottom:1px solid var(--border)}
+.sources h3{font-size:1.32rem;font-weight:600;line-height:1.25;margin:0 0 4px}.sources p{margin:0 0 10px;max-width:40rem}
+.sources dl{grid-template-columns:6.2em minmax(0,1fr);gap:2px 14px;margin:0 0 14px}.sources .go{display:flex;flex-wrap:wrap;gap:8px 10px;padding:0;border:0;background:none;margin:0}.go:hover{filter:none}
+.pic{display:block;height:88px;overflow:hidden}.pic img{width:100%;height:100%;object-fit:cover;border-radius:3px;border:1px solid var(--border);display:block}html[data-theme=dark] .pic img{filter:brightness(.86)}
 .pic svg{width:100%;height:100%;display:block}.pic path{stroke:var(--accent);stroke-width:1.6;vector-effect:non-scaling-stroke}
+.lock{display:grid;place-items:center;border:1px solid var(--border);border-radius:3px;background:var(--surface)}.lock svg{width:34px;height:34px}.lock rect,.lock path{fill:none;stroke:var(--muted);stroke-width:1.5}
+.help p{max-width:44rem;margin:0 0 10px}.help h2{margin-top:26px}
 .more{color:var(--muted);margin:20px 0 0}
-@media (max-width:720px){.sources{grid-template-columns:1fr;gap:18px}}
+@media (max-width:720px){.sources li{grid-template-columns:1fr;gap:14px}.sources .btn{width:auto}.pic{height:70px}}
 footer{max-width:940px;margin-top:0;color:var(--muted)}

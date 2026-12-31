@@ -109,3 +109,5 @@ main:not(.start) .dietline{display:none}
 @media (max-width:820px){.known{grid-template-columns:repeat(2,minmax(0,1fr))}.seats .so{display:none}.two{grid-template-columns:minmax(0,1fr)}}
 .top a{white-space:nowrap}.theme{flex:none}
 @media (max-width:520px){.about{display:none}.theme{margin-left:auto}.known{grid-template-columns:1fr}.cov th,.cov td{padding-right:10px}.err .n{white-space:normal;min-width:7.5em}}
+footer h2:not(:first-child){margin-top:30px}.words{margin:6px 0 14px;grid-template-columns:minmax(9em,max-content) minmax(0,1fr)}.words dt{color:var(--text);font-weight:600}.words i{font-weight:400}.vars td:nth-child(2){white-space:normal}footer details p{margin:4px 0 12px}
+@media (max-width:520px){.words{grid-template-columns:1fr;gap:0}.words dd{margin-bottom:8px}}
