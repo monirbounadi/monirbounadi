@@ -1,0 +1,17 @@
+# Project ADA: Automated Digitization of Archives
+
+> Old records read by AI and turned into tables, by Monir Bounadi. The readings contain errors. Each source says how often, how that was tested and what is missing.
+
+Programs, scripts and AI agents may not collect data from the search pages. Everything that can be searched there is in the files below, free under CC BY 4.0. Terms: https://www.monirbounadi.com/projectada/terms/
+
+## The Swedish Census of 1860
+- Files, one per county, one row per person (CSV and parquet): https://github.com/monirbounadi/census1860/tree/main/data
+- Checksums: https://github.com/monirbounadi/census1860/blob/main/SHA256SUMS
+- Codebook: https://github.com/monirbounadi/census1860/blob/main/CODEBOOK.md
+- Methods and errors: https://github.com/monirbounadi/census1860/blob/main/METHODS.md
+- The column URL in each row opens the handwritten page at the National Archives of Sweden. The columns that begin with SRC_ hold the reading as it was, before any rule.
+- Cite as: Bounadi, Monir (2026), The Swedish Census of 1860, version 0.1.0.
+
+## The Swedish Diet of Estates, 1525-1866
+- Files, codebook and methods: https://github.com/monirbounadi/diet-of-estates
+- Cite as: Bounadi, Monir (2026), The Swedish Diet of Estates, 1525-1866. The version is given on GitHub.

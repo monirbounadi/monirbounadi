@@ -1,6 +1,6 @@
 /* The one box: which word is the last name, which the parish, which the occupation? A = about.json */
-import { norm, low } from './rules.js?v=e6990701';
-import { plain, place } from './engine.js?v=e6990701';
+import { norm, low } from './rules.js?v=7dc88335';
+import { plain, place } from './engine.js?v=7dc88335';
 const PART = /^(von|van|de|af|du|la)$/i;
 export function understand(q, A) {
   const v = {}; let t = ' ' + q.replace(/[;,]/g, ' ').replace(/\s+/g, ' ').trim() + ' ', m;

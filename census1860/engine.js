@@ -1,5 +1,5 @@
 /* The search. It runs in the reader's own browser: the site only hands out locked files (web/lock.mjs), and each is opened with the name that is searched for. */
-import { low, norm as norm_, lev, KIN, US } from './rules.js?v=e6990701';
+import { low, norm as norm_, lev, KIN, US } from './rules.js?v=7dc88335';
 const norm = s => norm_(s) || low(s).replace(/[^a-zåäö]/g, '');      /* a lone H is an initial, though the spelling rules drop a silent h */
 export const CAP = 100, PAGE = 25, HOUSE = 60;
 const TE = new TextEncoder, SALT = TE.encode('folkrakningen 1860'), ROUNDS = 300000;
@@ -139,6 +139,6 @@ export async function person(link) {
   const g = reader(o), img = `${m[1]}_${m[2]}`; let i = 0; while (i < o.n && !(g('i', i) === img && g('l', i) === m[3] && g('k', i) === +m[4])) i++; if (i === o.n) return null;
   const h = g('h', i); let a = i, z = i; while (a > 0 && g('h', a - 1) === h) a--; while (z < o.n - 1 && g('h', z + 1) === h) z++;
   const lnk = j => { const v = g('i', j), b = (+v.slice(9) >> 1) - q; return `${pid({ i: v, l: g('l', j), k: g('k', j) })}.${m[5]}${b ? '.' + b : ''}`; }, s = Math.max(a, Math.min(i - (HOUSE >> 1), z - HOUSE + 1)), e = Math.min(z, s + HOUSE - 1), H = [];
-  for (let j = s; j <= e; j++) H.push({ link: lnk(j), n: g('n', j), t: g('t', j), y: g('y', j) || '', u: g('u', j), o: g('o', j), m: g('m', j), me: j === i });
-  return { id: link.split('.')[0], link, i: img, l: m[3], k: +m[4], n: g('n', i), t: g('t', i), e: g('e', i), y: g('y', i) || '', u: g('u', i), o: g('o', i), m: g('m', i), b: g('b', i), h: g('a', i), s: g('p', i), c: o.c, w: g('w', i), row: g('R', i), safe: g('f', i), K: g('K', i) || [], X: g('X', i) || [], pic: g('g', i), H, size: z - a + 1 };
+  for (let j = s; j <= e; j++) H.push({ link: lnk(j), n: g('n', j), t: g('t', j), y: g('y', j) || '', u: g('u', j), o: g('o', j), m: g('m', j), me: j === i, pic: g('i', j) === img && g('l', j) === m[3] ? g('g', j) : null });
+  return { id: link.split('.')[0], link, i: img, l: m[3], k: +m[4], n: g('n', i), t: g('t', i), e: g('e', i), y: g('y', i) || '', u: g('u', i), o: g('o', i), m: g('m', i), b: g('b', i), h: g('a', i), s: g('p', i), c: o.c, w: g('w', i), row: g('R', i), safe: g('f', i), K: g('K', i) || [], X: g('X', i) || [], pic: g('g', i), H, size: z - a + 1, prev: i > 0 ? lnk(i - 1) : '', next: i < o.n - 1 ? lnk(i + 1) : '' };
 }

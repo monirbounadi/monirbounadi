@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Browse the pages | The Swedish Census of 1860</title>
+  <meta name="description" content="Pick a county and a parish and turn the original pages of the Swedish census of 1860 one by one.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#171c25" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://www.monirbounadi.com/census1860/browse/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Browse the Swedish Census of 1860">
+  <meta property="og:description" content="Pick a county and a parish and turn the original pages one by one.">
+  <meta property="og:url" content="https://www.monirbounadi.com/census1860/browse/">
+  <script>
+    (() => {
+      let t;
+      try { t = localStorage.getItem('monir-theme-preference'); } catch (e) { /* storage unavailable */ }
+      if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../../assets/fonts/eb-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../app.css?v=7dc88335">
+  <link rel="preconnect" href="https://lbiiif.riksarkivet.se" crossorigin>
+</head>
+<body>
+  <a class="skip" href="#find">Skip to the parishes</a>
+  <header class="top">
+    <a class="home" href="../../projectada/">Project ADA <span>by Monir Bounadi</span></a>
+    <nav class="menu" aria-label="The census"><a href="../">Search</a><a href="../browse/" aria-current=page>Browse</a><a href="../#quality">Accuracy</a><a href="../#download">Download</a><a href="../#about">About</a></nav>
+    <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.2A8.5 8.5 0 0 1 8.8 3.8 8.5 8.5 0 1 0 20.2 15.2Z"/></svg></button>
+  </header>
+  <main class="browse">
+    <h1>Browse the census of 1860</h1>
+    <form id="finder" role="search" autocomplete="off"><label class="vh" for="find">Find a parish</label><input id="find" type="search" placeholder="Find a parish" spellcheck="false"></form>
+    <div id="view" aria-live="polite"><p class="note">Opening…</p></div>
+  </main>
+  <footer><p>Pictures: National Archives of Sweden (Riksarkivet). To find a person, use the <a href="../">search</a>. The names are not listed page by page; the whole table is <a href="../#download">free to download</a>.</p></footer>
+  <noscript><p class="noscript">Browsing needs JavaScript.</p></noscript>
+  <script type="module" src="browse.js?v=7dc88335"></script>
+</body>
+</html>
