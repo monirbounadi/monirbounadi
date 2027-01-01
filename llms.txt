@@ -2,7 +2,7 @@
 
 > Old records read by AI and turned into tables, by Monir Bounadi. The readings contain errors. Each source says how often, how that was tested and what is missing.
 
-Programs, scripts and AI agents may not collect data from the search pages. Everything that can be searched there is in the files below, free under CC BY 4.0. Terms: https://www.monirbounadi.com/projectada/terms/
+Programs, scripts and AI agents may not collect data from the search pages. The tables are in the files below, free under CC BY 4.0. For the Diet of Estates the search page also shows facts from Minerva and the Lund database that are not ours to give away; the files link to them instead. Terms: https://www.monirbounadi.com/projectada/terms/
 
 ## The Swedish Census of 1860
 - Files, one per county, one row per person (CSV and parquet): https://github.com/monirbounadi/census1860/tree/main/data
