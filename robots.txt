@@ -4,5 +4,7 @@ Allow: /
 Disallow: /riksdag/data/
 Disallow: /census1860-search/
 Disallow: /manhattanbirths/page.bin
+Disallow: /policecensus1890/page.bin
+Disallow: /policecensus1890/people
 
 Sitemap: https://www.monirbounadi.com/sitemap.xml
